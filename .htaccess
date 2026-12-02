@@ -1,22 +1,42 @@
-# ===== Support Equipamentos — Apache =====
-Options -Indexes
-DirectoryIndex index.html
+# ===== Support Equipamentos — site estático (public_html) =====
+# Este arquivo fica na raiz da public_html, que também contém os subdomínios
+# (2015, silmafer, vb). Por isso todas as regras de reescrita se limitam ao
+# domínio principal. O .htaccess anterior (Laravel) foi guardado como
+# .htaccess.laravel-2026-12-02
+
+Options +FollowSymLinks -Indexes
+DirectoryIndex index.html index.php
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  # Força HTTPS e domínio sem www
-  RewriteCond %{HTTPS} off [OR]
-  RewriteCond %{HTTP_HOST} ^www\. [NC]
+
+  # www -> sem www (sempre em HTTPS)
+  RewriteCond %{HTTP_HOST} ^www\.supportequipamento\.com\.br$ [NC]
   RewriteRule ^ https://supportequipamento.com.br%{REQUEST_URI} [L,R=301]
 
-  # Redireciona URLs do site antigo (preserva SEO e links já compartilhados)
-  RewriteRule ^empresa/?$       /#empresa       [NE,L,R=301]
-  RewriteRule ^equipe/?$        /#equipe        [NE,L,R=301]
-  RewriteRule ^equipamentos/?$  /#equipamentos  [NE,L,R=301]
-  RewriteRule ^obras/?$         /#obras         [NE,L,R=301]
-  RewriteRule ^contato/?$       /#contato       [NE,L,R=301]
+  # http -> https (exceto validação do certificado SSL)
+  RewriteCond %{HTTP_HOST} ^supportequipamento\.com\.br$ [NC]
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^ https://supportequipamento.com.br%{REQUEST_URI} [L,R=301]
+
+  # URLs do site antigo -> seções do site novo (preserva SEO e links compartilhados)
+  RewriteCond %{HTTP_HOST} ^supportequipamento\.com\.br$ [NC]
+  RewriteRule ^(empresa|equipe|equipamentos|obras|contato)/?$ /#$1 [NE,L,R=301]
+  RewriteCond %{HTTP_HOST} ^supportequipamento\.com\.br$ [NC]
   RewriteRule ^sup_files/catalogo\.pdf$ /assets/catalogo-support-equipamentos.pdf [L,R=301]
+
+  # Sistema antigo (Laravel) continua no servidor apenas como arquivo: bloqueia acesso público
+  RewriteCond %{HTTP_HOST} ^supportequipamento\.com\.br$ [NC]
+  RewriteRule ^(app|bootstrap|config|database|public|resources|routes|storage|tests|vendor)(/|$) - [F,L]
+  RewriteCond %{HTTP_HOST} ^supportequipamento\.com\.br$ [NC]
+  RewriteRule ^(\.env.*|\.git.*|\.editorconfig|\.styleci\.yml|\.htaccess\..+|artisan|server\.php|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|webpack\.mix\.js|start\.bat|README\.md|error_log|silmafer\.zip)$ - [F,L]
 </IfModule>
+
+# Garante o bloqueio mesmo em pastas com .htaccess próprio (ex.: public/ do Laravel)
+<If "%{HTTP_HOST} =~ /^(www\.)?supportequipamento\.com\.br$/i && %{REQUEST_URI} =~ m#^/(app|bootstrap|config|database|public|resources|routes|storage|tests|vendor)(/|$)#">
+  Require all denied
+</If>
 
 # Compressão
 <IfModule mod_deflate.c>
@@ -27,16 +47,17 @@ DirectoryIndex index.html
 <IfModule mod_expires.c>
   ExpiresActive On
   ExpiresByType text/html "access plus 0 seconds"
-  ExpiresByType text/css "access plus 1 month"
-  ExpiresByType application/javascript "access plus 1 month"
-  ExpiresByType image/webp "access plus 1 year"
-  ExpiresByType image/png "access plus 1 year"
-  ExpiresByType image/x-icon "access plus 1 year"
-  ExpiresByType application/pdf "access plus 1 month"
+  ExpiresByType text/css "access plus 1 day"
+  ExpiresByType application/javascript "access plus 1 day"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/x-icon "access plus 1 month"
+  ExpiresByType application/pdf "access plus 1 week"
 </IfModule>
 
-<IfModule mod_headers.c>
-  Header always set X-Content-Type-Options "nosniff"
-  Header always set Referrer-Policy "strict-origin-when-cross-origin"
-  Header always set X-Frame-Options "SAMEORIGIN"
+# php -- BEGIN cPanel-generated handler, do not edit
+# Set the “ea-php80” package as the default “PHP” programming language.
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php80 .php .php8 .phtml
 </IfModule>
+# php -- END cPanel-generated handler, do not edit

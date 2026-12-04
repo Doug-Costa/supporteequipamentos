@@ -44,7 +44,7 @@
     "logo": "https://supportequipamento.com.br/assets/img/logo-support.png",
     "image": "https://supportequipamento.com.br/assets/img/hero-cremalheira.webp",
     "telephone": "+55-11-4617-4001",
-    "email": "anderson@supportequipamento.com.br",
+    "email": "marcella@supportequipamento.com.br",
     "address": {
       "@type": "PostalAddress",
       "streetAddress": "Estrada dos Estudantes, 485 – Galpão 47 – Granja Viana II",
@@ -469,7 +469,12 @@
               <textarea id="f-msg" name="mensagem" rows="5" placeholder=" " required></textarea>
               <label for="f-msg">Mensagem *</label>
             </div>
+            <div class="hp" aria-hidden="true">
+              <label for="f-website">Não preencha este campo</label>
+              <input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
             <p class="form__error" id="formError" role="alert" hidden>Preencha os campos obrigatórios (*) com dados válidos.</p>
+            <p class="form__status" id="formStatus" role="status" aria-live="polite" hidden></p>
             <div class="form__actions">
               <button type="submit" class="btn btn--wa btn--lg" data-via="whatsapp"><svg class="ico ico--fill"><use href="#i-whatsapp"/></svg>Enviar pelo WhatsApp</button>
               <button type="submit" class="btn btn--dark btn--lg" data-via="email"><svg class="ico"><use href="#i-send"/></svg>Enviar por e-mail</button>

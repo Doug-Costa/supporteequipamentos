@@ -7,7 +7,8 @@
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const WA_PHONE = '551146174001';
-  const EMAIL = 'anderson@supportequipamento.com.br';
+  const EMAIL = 'marcella@supportequipamento.com.br';
+  const SEND_URL = 'enviar.php';
 
   /* ---------- Ano no rodapé ---------- */
   const year = $('#year');
@@ -234,8 +235,16 @@
   $$('button[type="submit"]', form).forEach(b => b.addEventListener('click', () => { via = b.dataset.via; }));
   $$('input, textarea', form).forEach(f => f.addEventListener('input', () => f.parentElement.classList.remove('is-invalid')));
 
-  form.addEventListener('submit', e => {
+  const status = $('#formStatus');
+  const showStatus = (msg, type) => {
+    status.textContent = msg;
+    status.className = 'form__status form__status--' + type;
+    status.hidden = false;
+  };
+
+  form.addEventListener('submit', async e => {
     e.preventDefault();
+    status.hidden = true;
     let ok = true;
     $$('[required]', form).forEach(f => {
       const valid = f.value.trim() !== '' && f.checkValidity();
@@ -257,7 +266,26 @@
     const body = lines.join('\n');
 
     if (via === 'email') {
-      window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent('[Site] ' + d.assunto.trim())}&body=${encodeURIComponent(body)}`;
+      // Envia pelo servidor (enviar.php). Se o servidor não responder, abre o e-mail do visitante.
+      const btn = e.submitter || $('[data-via="email"]', form);
+      btn.disabled = true;
+      btn.classList.add('is-loading');
+      try {
+        const res = await fetch(SEND_URL, { method: 'POST', body: new FormData(form), headers: { 'Accept': 'application/json' } });
+        const json = await res.json().catch(() => null);
+        if (!json) throw new Error('sem resposta');
+        if (json.ok) {
+          form.reset();
+          showStatus(json.msg || 'Mensagem enviada! Retornaremos em breve.', 'ok');
+        } else {
+          showStatus(json.msg || 'Não foi possível enviar agora.', 'error');
+        }
+      } catch {
+        window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent('[Site] ' + d.assunto.trim())}&body=${encodeURIComponent(body)}`;
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('is-loading');
+      }
     } else {
       window.open(`https://api.whatsapp.com/send?phone=${WA_PHONE}&text=${encodeURIComponent(body)}`, '_blank', 'noopener');
     }

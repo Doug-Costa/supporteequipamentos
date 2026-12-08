@@ -6,9 +6,10 @@
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const WA_PHONE = '551146174001';
+  const WA_PHONE = '5511984905136';
   const EMAIL = 'marcella@supportequipamento.com.br';
   const SEND_URL = 'enviar.php';
+  const GALLERY_URL = 'galeria.php';
 
   /* ---------- Ano no rodapé ---------- */
   const year = $('#year');
@@ -151,24 +152,21 @@
     });
   });
 
-  /* ---------- Galeria: "ver todas" ---------- */
+  /* ---------- Galeria: categorias + carregamento dinâmico + "ver todas" ---------- */
   const VISIBLE = 12;
-  const items = $$('.gallery__item');
+  const CAT_LABELS = {
+    'industrial': 'Industrial',
+    'hospitalar': 'Hospitalar',
+    'construcao-retrofit': 'Construção e Retrofit de Fachadas Comerciais e Residenciais'
+  };
+  const galleryEl = $('#gallery');
+  const filtersEl = $('#galleryFilters');
   const moreBtn = $('#galleryMore');
-  if (items.length > VISIBLE) {
-    items.slice(VISIBLE).forEach(it => it.classList.add('is-hidden'));
-    moreBtn.addEventListener('click', () => {
-      items.forEach((it, i) => {
-        if (!it.classList.contains('is-hidden')) return;
-        it.classList.remove('is-hidden');
-        it.style.animationDelay = ((i - VISIBLE) % 12) * 40 + 'ms';
-        it.classList.add('reveal-in');
-      });
-      moreBtn.parentElement.remove();
-    });
-  } else if (moreBtn) {
-    moreBtn.parentElement.remove();
-  }
+  const moreWrap = moreBtn ? moreBtn.parentElement : null;
+  let activeCat = 'todas';
+  let expanded = false;
+  let allItems = $$('.gallery__item', galleryEl);
+  let activeItems = allItems;
 
   /* ---------- Lightbox ---------- */
   const lb = $('#lightbox');
@@ -177,15 +175,19 @@
   let lbIndex = 0, lastFocus = null;
 
   const show = (i) => {
-    lbIndex = (i + items.length) % items.length;
-    const a = items[lbIndex];
+    if (!activeItems.length) return;
+    lbIndex = (i + activeItems.length) % activeItems.length;
+    const a = activeItems[lbIndex];
     lbImg.classList.add('is-loading');
     lbImg.onload = () => lbImg.classList.remove('is-loading');
     lbImg.src = a.getAttribute('href');
-    lbImg.alt = $('img', a).alt;
-    lbCount.textContent = `${lbIndex + 1} / ${items.length}`;
-    // pré-carrega a próxima
-    const nxt = new Image(); nxt.src = items[(lbIndex + 1) % items.length].getAttribute('href');
+    lbImg.alt = $('img', a)?.alt || '';
+    const catName = CAT_LABELS[a.dataset.cat] || '';
+    lbCount.textContent = catName ? `${catName} • ${lbIndex + 1} / ${activeItems.length}` : `${lbIndex + 1} / ${activeItems.length}`;
+    if (activeItems.length > 1) {
+      const nxt = new Image();
+      nxt.src = activeItems[(lbIndex + 1) % activeItems.length].getAttribute('href');
+    }
   };
   const openLb = (i) => {
     lastFocus = document.activeElement;
@@ -200,7 +202,116 @@
     lbImg.src = 'data:,';
     if (lastFocus) lastFocus.focus();
   };
-  items.forEach((a, i) => a.addEventListener('click', e => { e.preventDefault(); openLb(i); }));
+
+  const updateCounts = () => {
+    if (!filtersEl) return;
+    const counts = { todas: allItems.length, industrial: 0, hospitalar: 0, 'construcao-retrofit': 0 };
+    allItems.forEach(it => {
+      if (Object.prototype.hasOwnProperty.call(counts, it.dataset.cat)) counts[it.dataset.cat]++;
+    });
+    $$('.gallery__tab', filtersEl).forEach(btn => {
+      const span = $('.gallery__count', btn);
+      if (span) span.textContent = counts[btn.dataset.cat] ?? 0;
+    });
+  };
+
+  const applyFilter = (cat, keepExpanded = false) => {
+    activeCat = cat;
+    if (!keepExpanded) expanded = false;
+    if (filtersEl) {
+      $$('.gallery__tab', filtersEl).forEach(btn => {
+        const on = btn.dataset.cat === cat;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-selected', on);
+      });
+    }
+    const emptyMsg = $('.gallery__empty', galleryEl);
+    if (emptyMsg) emptyMsg.remove();
+
+    activeItems = allItems.filter(it => cat === 'todas' || it.dataset.cat === cat);
+    allItems.forEach(it => it.classList.add('is-hidden'));
+
+    if (!activeItems.length) {
+      const p = document.createElement('p');
+      p.className = 'gallery__empty';
+      p.textContent = 'Nenhuma foto nesta categoria no momento.';
+      galleryEl.appendChild(p);
+      if (moreWrap) moreWrap.hidden = true;
+      return;
+    }
+
+    activeItems.forEach((it, idx) => {
+      const shouldShow = expanded || idx < VISIBLE;
+      it.classList.toggle('is-hidden', !shouldShow);
+      if (shouldShow) {
+        it.style.animationDelay = (idx % 12) * 35 + 'ms';
+        it.classList.add('reveal-in');
+      }
+    });
+
+    if (moreWrap) {
+      moreWrap.hidden = expanded || activeItems.length <= VISIBLE;
+    }
+  };
+
+  if (filtersEl) {
+    filtersEl.addEventListener('click', e => {
+      const btn = e.target.closest('.gallery__tab');
+      if (!btn || btn.dataset.cat === activeCat) return;
+      applyFilter(btn.dataset.cat, false);
+    });
+  }
+
+  if (moreBtn) {
+    moreBtn.addEventListener('click', () => {
+      expanded = true;
+      applyFilter(activeCat, true);
+    });
+  }
+
+  galleryEl.addEventListener('click', e => {
+    const a = e.target.closest('.gallery__item');
+    if (!a) return;
+    e.preventDefault();
+    const idx = activeItems.indexOf(a);
+    if (idx >= 0) openLb(idx);
+  });
+
+  // Inicializa com o HTML estático e depois sincroniza com galeria.php (pastas ao vivo no servidor)
+  updateCounts();
+  applyFilter('todas', false);
+
+  fetch(GALLERY_URL, { cache: 'no-store', headers: { 'Accept': 'application/json' } })
+    .then(r => (r.ok ? r.json() : null))
+    .then(data => {
+      if (!data || !data.ok || !Array.isArray(data.items) || !data.items.length) return;
+      const frag = document.createDocumentFragment();
+      data.items.forEach((item, i) => {
+        const a = document.createElement('a');
+        a.className = 'gallery__item';
+        a.dataset.cat = item.cat;
+        a.href = item.src;
+        const img = document.createElement('img');
+        img.src = item.src;
+        img.alt = item.alt || `${CAT_LABELS[item.cat] || 'Obra'} – Support Equipamentos, foto ${i + 1}`;
+        if (item.w) img.width = item.w;
+        if (item.h) img.height = item.h;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'ico');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        use.setAttribute('href', '#i-zoom');
+        svg.appendChild(use);
+        a.append(img, svg);
+        frag.appendChild(a);
+      });
+      galleryEl.replaceChildren(frag);
+      allItems = $$('.gallery__item', galleryEl);
+      updateCounts();
+      applyFilter(activeCat, expanded);
+    })
+    .catch(() => { /* mantém fallback estático se offline ou sem PHP */ });
   lb.addEventListener('click', e => {
     const act = e.target.closest('[data-lb]')?.dataset.lb;
     if (act === 'close') closeLb();
@@ -231,8 +342,8 @@
   /* ---------- Formulário: envia por WhatsApp ou e-mail ---------- */
   const form = $('#contactForm');
   const err = $('#formError');
-  let via = 'whatsapp';
-  $$('button[type="submit"]', form).forEach(b => b.addEventListener('click', () => { via = b.dataset.via; }));
+  let lastVia = null;
+  $$('button[type="submit"]', form).forEach(b => b.addEventListener('click', () => { lastVia = b.dataset.via; }));
   $$('input, textarea', form).forEach(f => f.addEventListener('input', () => f.parentElement.classList.remove('is-invalid')));
 
   const status = $('#formStatus');
@@ -245,6 +356,8 @@
   form.addEventListener('submit', async e => {
     e.preventDefault();
     status.hidden = true;
+    const via = e.submitter?.dataset.via || lastVia || 'whatsapp';
+    lastVia = null;
     let ok = true;
     $$('[required]', form).forEach(f => {
       const valid = f.value.trim() !== '' && f.checkValidity();
@@ -268,8 +381,10 @@
     if (via === 'email') {
       // Envia pelo servidor (enviar.php). Se o servidor não responder, abre o e-mail do visitante.
       const btn = e.submitter || $('[data-via="email"]', form);
+      const originalHtml = btn.innerHTML;
       btn.disabled = true;
       btn.classList.add('is-loading');
+      btn.textContent = 'Enviando…';
       try {
         const res = await fetch(SEND_URL, { method: 'POST', body: new FormData(form), headers: { 'Accept': 'application/json' } });
         const json = await res.json().catch(() => null);
@@ -283,6 +398,7 @@
       } catch {
         window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent('[Site] ' + d.assunto.trim())}&body=${encodeURIComponent(body)}`;
       } finally {
+        btn.innerHTML = originalHtml;
         btn.disabled = false;
         btn.classList.remove('is-loading');
       }
@@ -298,7 +414,7 @@
       if (!entries[0].isIntersecting) return;
       const ifr = document.createElement('iframe');
       ifr.src = map.dataset.src;
-      ifr.title = 'Mapa: Estrada dos Estudantes, 485 – Cotia/SP';
+      ifr.title = 'Mapa: Rua Atlântico, 47 – Granja Viana II – Cotia/SP';
       ifr.loading = 'lazy';
       ifr.referrerPolicy = 'no-referrer-when-downgrade';
       map.replaceChildren(ifr);
